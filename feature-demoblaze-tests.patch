@@ -1,0 +1,679 @@
+diff --git a/src/test/java/starter/demoblaze/page/PageDemoblaze.java b/src/test/java/starter/demoblaze/page/PageDemoblaze.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/page/PageDemoblaze.java
+@@ -0,0 +1,62 @@
++package starter.demoblaze.page;
++
++import net.serenitybdd.screenplay.targets.Target;
++
++public class PageDemoblaze {
++
++    public static Target PRODUCT_LINK(String productName) {
++        return Target.the("product link for " + productName)
++                .locatedBy("//a[text()='{0}']").of(productName);
++    }
++
++    public static final Target ADD_TO_CART = Target.the("add to cart button")
++            .locatedBy("//a[text()='Add to cart' or contains(text(),'Add to cart')]");
++
++    public static final Target CART_LINK = Target.the("cart link")
++            .locatedBy("#cartur");
++
++    public static final Target HOME_LINK = Target.the("home link")
++            .locatedBy("//a[text()='Home']");
++
++    public static final Target PRODUCT_LIST = Target.the("product list")
++            .locatedBy("#tbodyid");
++
++    public static Target CART_ITEM(String productName) {
++        return Target.the("cart item for " + productName)
++                .locatedBy("//td[text()='{0}']").of(productName);
++    }
++
++    public static final Target PLACE_ORDER_BUTTON = Target.the("place order button")
++            .locatedBy("//button[text()='Place Order']");
++
++    public static final Target NAME = Target.the("name field").locatedBy("#name");
++    public static final Target COUNTRY = Target.the("country field").locatedBy("#country");
++    public static final Target CITY = Target.the("city field").locatedBy("#city");
++    public static final Target CARD = Target.the("card field").locatedBy("#card");
++    public static final Target MONTH = Target.the("month field").locatedBy("#month");
++    public static final Target YEAR = Target.the("year field").locatedBy("#year");
++
++    public static final Target PURCHASE_BUTTON = Target.the("purchase button")
++            .locatedBy("//button[text()='Purchase']");
++
++    public static final Target CONFIRMATION_TEXT = Target.the("confirmation text")
++            .locatedBy("//*[contains(text(),'Thank you for your purchase!')]");
++
++}
++
+diff --git a/src/test/java/starter/demoblaze/tasks/AcceptAlertInteraction.java b/src/test/java/starter/demoblaze/tasks/AcceptAlertInteraction.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/tasks/AcceptAlertInteraction.java
+@@ -0,0 +1,40 @@
++package starter.demoblaze.tasks;
++
++import net.serenitybdd.screenplay.Actor;
++import net.serenitybdd.screenplay.Interaction;
++import net.serenitybdd.screenplay.abilities.BrowseTheWeb;
++import org.openqa.selenium.Alert;
++import org.openqa.selenium.WebDriver;
++import org.openqa.selenium.support.ui.WebDriverWait;
++import org.openqa.selenium.support.ui.ExpectedConditions;
++import java.time.Duration;
++
++public class AcceptAlertInteraction implements Interaction {
++
++    public static AcceptAlertInteraction acceptAlert() {
++        return new AcceptAlertInteraction();
++    }
++
++    @Override
++    public <T extends Actor> void performAs(T actor) {
++        try {
++            WebDriver driver = BrowseTheWeb.as(actor).getDriver();
++            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(2));
++            wait.until(ExpectedConditions.alertIsPresent());
++            Alert alert = driver.switchTo().alert();
++            alert.accept();
++        } catch (Exception e) {
++            // ignore if no alert present within timeout
++        }
++    }
++}
++
+diff --git a/src/test/java/starter/demoblaze/tasks/AddProductToCart.java b/src/test/java/starter/demoblaze/tasks/AddProductToCart.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/tasks/AddProductToCart.java
+@@ -0,0 +1,46 @@
++package starter.demoblaze.tasks;
++
++import net.serenitybdd.screenplay.Performable;
++import net.serenitybdd.screenplay.Task;
++import net.serenitybdd.screenplay.actions.Click;
++import net.serenitybdd.screenplay.waits.WaitUntil;
++import starter.demoblaze.tasks.GoHomeInteraction;
++import starter.demoblaze.tasks.EnsureDistinctSelection;
++import starter.demoblaze.tasks.RememberSelectedProduct;
++import starter.demoblaze.page.PageDemoblaze;
++import java.time.Duration;
++import static net.serenitybdd.screenplay.matchers.WebElementStateMatchers.isVisible;
++
++public class AddProductToCart {
++
++    public static Performable product(String productName) {
++        return Task.where("{0} adds product to cart",
++                actor -> actor.attemptsTo(
++                        // Ensure we don't select the same product twice — choose an alternative if already chosen
++                        EnsureDistinctSelection.ensure(productName),
++                        Click.on(PageDemoblaze.PRODUCT_LINK(productName)),
++                        Click.on(PageDemoblaze.ADD_TO_CART),
++                        // Accept the browser alert after adding to cart
++                        // Custom interaction implemented below
++                        AcceptAlertInteraction.acceptAlert(),
++                        // Return to home to select next product and wait shortly for listing
++                        GoHomeInteraction.goHome(),
++                        WaitUntil.the(PageDemoblaze.PRODUCT_LIST, isVisible()).forNoMoreThan(Duration.ofSeconds(5)),
++                        // Remember the selected product for this actor
++                        RememberSelectedProduct.remember(productName)
++                )
++        );
++    }
++
++}
++
+diff --git a/src/test/java/starter/demoblaze/tasks/ClearBrowserData.java b/src/test/java/starter/demoblaze/tasks/ClearBrowserData.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/tasks/ClearBrowserData.java
+@@ -0,0 +1,40 @@
++package starter.demoblaze.tasks;
++
++import net.serenitybdd.screenplay.Actor;
++import net.serenitybdd.screenplay.Interaction;
++import net.serenitybdd.screenplay.abilities.BrowseTheWeb;
++import org.openqa.selenium.JavascriptExecutor;
++import org.openqa.selenium.WebDriver;
++
++public class ClearBrowserData implements Interaction {
++
++    public static ClearBrowserData clear() { return new ClearBrowserData(); }
++
++    @Override
++    public <T extends Actor> void performAs(T actor) {
++        WebDriver driver = BrowseTheWeb.as(actor).getDriver();
++        try {
++            driver.manage().deleteAllCookies();
++        } catch (Exception ignored) {}
++
++        if (driver instanceof JavascriptExecutor) {
++            try {
++                ((JavascriptExecutor) driver).executeScript("window.localStorage.clear(); window.sessionStorage.clear();");
++            } catch (Exception ignored) {}
++        }
++    }
++}
++
+diff --git a/src/test/java/starter/demoblaze/tasks/EnsureDistinctSelection.java b/src/test/java/starter/demoblaze/tasks/EnsureDistinctSelection.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/tasks/EnsureDistinctSelection.java
+@@ -0,0 +1,52 @@
++package starter.demoblaze.tasks;
++
++import net.serenitybdd.screenplay.Actor;
++import net.serenitybdd.screenplay.Interaction;
++import net.serenitybdd.screenplay.Performable;
++
++import java.util.Collection;
++
++public class EnsureDistinctSelection implements Interaction {
++
++    private final String productName;
++
++    public EnsureDistinctSelection(String productName) {
++        this.productName = productName;
++    }
++
++    public static EnsureDistinctSelection ensure(String productName) {
++        return new EnsureDistinctSelection(productName);
++    }
++
++    @Override
++    public <T extends Actor> void performAs(T actor) {
++        Object recalled = actor.recall("selectedProducts");
++        if (recalled instanceof Collection) {
++            Collection selected = (Collection) recalled;
++            if (selected.contains(productName)) {
++                // choose alternative product while keeping selected set
++                actor.attemptsTo(SelectAnyDifferentProduct.notIn(selected));
++                // after clicking alternative, we assume SelectAnyDifferentProduct stores lastSelectedProduct
++                Object last = actor.recall("lastSelectedProduct");
++                if (last != null) {
++                    selected.add((String) last);
++                    actor.remember("selectedProducts", selected);
++                }
++            }
++        }
++    }
++}
++
+diff --git a/src/test/java/starter/demoblaze/tasks/GoHomeInteraction.java b/src/test/java/starter/demoblaze/tasks/GoHomeInteraction.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/tasks/GoHomeInteraction.java
+@@ -0,0 +1,43 @@
++package starter.demoblaze.tasks;
++
++import net.serenitybdd.screenplay.Actor;
++import net.serenitybdd.screenplay.Interaction;
++import net.serenitybdd.screenplay.abilities.BrowseTheWeb;
++import net.serenitybdd.screenplay.waits.WaitUntil;
++import static net.serenitybdd.screenplay.matchers.WebElementStateMatchers.isVisible;
++import java.time.Duration;
++import org.openqa.selenium.WebDriver;
++import net.serenitybdd.screenplay.actions.Click;
++import starter.demoblaze.page.PageDemoblaze;
++
++public class GoHomeInteraction implements Interaction {
++
++    public static GoHomeInteraction goHome() {
++        return new GoHomeInteraction();
++    }
++
++    @Override
++    public <T extends Actor> void performAs(T actor) {
++        WebDriver driver = BrowseTheWeb.as(actor).getDriver();
++
++        // Prefer clicking the Home link if it is present and visible. Otherwise navigate directly to the base URL.
++        java.util.List<org.openqa.selenium.WebElement> homeLinks = driver.findElements(org.openqa.selenium.By.xpath("//a[text()='Home']"));
++        if (!homeLinks.isEmpty() && homeLinks.get(0).isDisplayed()) {
++            // click the Home link and wait for products
++            actor.attemptsTo(
++                    Click.on(PageDemoblaze.HOME_LINK),
++                    WaitUntil.the(PageDemoblaze.PRODUCT_LIST, isVisible()).forNoMoreThan(Duration.ofSeconds(10))
++            );
++        } else {
++            // fallback: navigate directly to the base URL and wait for product list
++            driver.navigate().to("https://www.demoblaze.com");
++            org.openqa.selenium.support.ui.WebDriverWait wait = new org.openqa.selenium.support.ui.WebDriverWait(driver, Duration.ofSeconds(10));
++            wait.until(webDriver -> webDriver.findElements(org.openqa.selenium.By.cssSelector("#tbodyid")).size() > 0);
++        }
++    }
++}
++
+diff --git a/src/test/java/starter/demoblaze/tasks/PlaceOrder.java b/src/test/java/starter/demoblaze/tasks/PlaceOrder.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/tasks/PlaceOrder.java
+@@ -0,0 +1,40 @@
++package starter.demoblaze.tasks;
++
++import net.serenitybdd.screenplay.Performable;
++import net.serenitybdd.screenplay.Task;
++import net.serenitybdd.screenplay.actions.Click;
++import net.serenitybdd.screenplay.actions.Enter;
++import starter.demoblaze.page.PageDemoblaze;
++
++import java.util.Map;
++
++public class PlaceOrder {
++
++    public static Performable withInfo(Map<String, String> info) {
++        return Task.where("{0} places an order",
++                actor -> actor.attemptsTo(
++                        Click.on(PageDemoblaze.CART_LINK),
++                        Click.on(PageDemoblaze.PLACE_ORDER_BUTTON),
++                        Enter.theValue(info.get("name")).into(PageDemoblaze.NAME),
++                        Enter.theValue(info.get("country")).into(PageDemoblaze.COUNTRY),
++                        Enter.theValue(info.get("city")).into(PageDemoblaze.CITY),
++                        Enter.theValue(info.get("card")).into(PageDemoblaze.CARD),
++                        Enter.theValue(info.get("month")).into(PageDemoblaze.MONTH),
++                        Enter.theValue(info.get("year")).into(PageDemoblaze.YEAR),
++                        Click.on(PageDemoblaze.PURCHASE_BUTTON)
++                )
++        );
++    }
++}
++
+diff --git a/src/test/java/starter/demoblaze/tasks/RememberSelectedProduct.java b/src/test/java/starter/demoblaze/tasks/RememberSelectedProduct.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/tasks/RememberSelectedProduct.java
+@@ -0,0 +1,42 @@
++package starter.demoblaze.tasks;
++
++import net.serenitybdd.screenplay.Actor;
++import net.serenitybdd.screenplay.Interaction;
++
++import java.util.Collection;
++
++public class RememberSelectedProduct implements Interaction {
++
++    private final String productName;
++
++    public RememberSelectedProduct(String productName) {
++        this.productName = productName;
++    }
++
++    public static RememberSelectedProduct remember(String productName) {
++        return new RememberSelectedProduct(productName);
++    }
++
++    @Override
++    public <T extends Actor> void performAs(T actor) {
++        Object recalled = actor.recall("selectedProducts");
++        Collection selected = null;
++        if (recalled instanceof Collection) {
++            selected = (Collection) recalled;
++        }
++        if (selected == null) selected = new java.util.ArrayList();
++        if (!selected.contains(productName)) selected.add(productName);
++        actor.remember("selectedProducts", selected);
++    }
++}
++
+diff --git a/src/test/java/starter/demoblaze/tasks/SelectAnyDifferentProduct.java b/src/test/java/starter/demoblaze/tasks/SelectAnyDifferentProduct.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/tasks/SelectAnyDifferentProduct.java
+@@ -0,0 +1,88 @@
++package starter.demoblaze.tasks;
++
++import net.serenitybdd.screenplay.Actor;
++import net.serenitybdd.screenplay.Interaction;
++import net.serenitybdd.screenplay.abilities.BrowseTheWeb;
++import org.openqa.selenium.JavascriptExecutor;
++import org.openqa.selenium.WebDriver;
++
++import java.util.Collection;
++import java.util.stream.Collectors;
++import java.util.Arrays;
++
++public class SelectAnyDifferentProduct implements Interaction {
++
++    private final Collection<String> excludedNames;
++
++    public SelectAnyDifferentProduct(Collection<String> excludedNames) {
++        this.excludedNames = excludedNames;
++    }
++
++    public static SelectAnyDifferentProduct notIn(Collection<String> excludedNames) {
++        return new SelectAnyDifferentProduct(excludedNames);
++    }
++
++    @Override
++    public <T extends Actor> void performAs(T actor) {
++        WebDriver driver = BrowseTheWeb.as(actor).getDriver();
++        if (!(driver instanceof JavascriptExecutor)) {
++            throw new IllegalStateException("Driver does not support JS execution");
++        }
++
++        String script = "var items = Array.from(document.querySelectorAll('#tbodyid h4 a, #tbodyid h2.name, #tbodyid a'));"
++                + "var texts = items.map(function(e){return e.textContent.trim();});" 
++                + "return texts.join('||');";
++
++        Object result = ((JavascriptExecutor) driver).executeScript(script);
++        if (result == null) throw new IllegalStateException("Could not retrieve product names from page");
++
++        String joined = result.toString();
++        String[] names = joined.split("\\|\\|");
++
++        String toClick = Arrays.stream(names)
++                .map(String::trim)
++                .filter(n -> !n.isEmpty())
++                .filter(n -> !excludedNames.contains(n))
++                .findFirst()
++                .orElse(null);
++
++        if (toClick == null) {
++            throw new IllegalStateException("No alternative product found on the listing that is not excluded: " + excludedNames);
++        }
++
++        // Click the product by finding anchor with matching text
++        String clickScript = "var target = Array.from(document.querySelectorAll('#tbodyid a, #tbodyid h4 a, #tbodyid h2.name')).find(function(e){return e.textContent.trim()==arguments[0];}); if(target){ target.click(); return true;} else { return false;}";
++        Object clicked = ((JavascriptExecutor) driver).executeScript(clickScript, toClick);
++        if (!(clicked instanceof Boolean) || !((Boolean) clicked)) {
++            throw new IllegalStateException("Failed to click the alternative product: " + toClick);
++        }
++
++        // small wait for navigation
++        try { Thread.sleep(500); } catch (InterruptedException ignored) {}
++
++        // Store selected product name in actor memory for later verification
++        actor.remember("lastSelectedProduct", toClick);
++    }
++}
++
+diff --git a/src/test/java/starter/demoblaze/tasks/VerifyCartContains.java b/src/test/java/starter/demoblaze/tasks/VerifyCartContains.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/tasks/VerifyCartContains.java
+@@ -0,0 +1,44 @@
++package starter.demoblaze.tasks;
++
++import net.serenitybdd.screenplay.Performable;
++import net.serenitybdd.screenplay.Task;
++import net.serenitybdd.screenplay.waits.WaitUntil;
++import starter.demoblaze.page.PageDemoblaze;
++
++import java.time.Duration;
++import java.util.List;
++
++import static net.serenitybdd.screenplay.matchers.WebElementStateMatchers.isVisible;
++
++public class VerifyCartContains {
++
++    public static Performable products(List<String> names) {
++        return Task.where("{0} verifies cart contains products",
++                actor -> {
++                    for (String name : names) {
++                        actor.attemptsTo(
++                                WaitUntil.the(PageDemoblaze.CART_ITEM(name), isVisible()).forNoMoreThan(Duration.ofSeconds(5))
++                        );
++                    }
++                }
++        );
++    }
++
++}
++
+diff --git a/src/test/java/starter/demoblaze/questions/OrderSuccess.java b/src/test/java/starter/demoblaze/questions/OrderSuccess.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/questions/OrderSuccess.java
+@@ -0,0 +1,20 @@
++package starter.demoblaze.questions;
++
++import net.serenitybdd.screenplay.Question;
++import net.serenitybdd.screenplay.questions.Text;
++import starter.demoblaze.page.PageDemoblaze;
++
++public class OrderSuccess {
++    public static Question<String> message() {
++        return actor -> Text.of(PageDemoblaze.CONFIRMATION_TEXT)
++                .answeredBy(actor);
++    }
++}
++
+diff --git a/src/test/java/starter/demoblaze/utils/DemoBlazeDataStore.java b/src/test/java/starter/demoblaze/utils/DemoBlazeDataStore.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/utils/DemoBlazeDataStore.java
+@@ -0,0 +1,58 @@
++package starter.demoblaze.utils;
++
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++
++import java.io.InputStream;
++import java.util.List;
++import java.util.Map;
++
++public class DemoBlazeDataStore {
++
++    public static JsonNode getUserData(String userKey) throws Exception {
++        ObjectMapper mapper = new ObjectMapper();
++        InputStream inputStream = DemoBlazeDataStore.class.getClassLoader()
++                .getResourceAsStream("test-data/purchase-data-demoblaze.json");
++        return mapper.readTree(inputStream).get(userKey);
++    }
++
++    public static List<Map<String, String>> getCheckoutList(String userKey) throws Exception {
++        ObjectMapper mapper = new ObjectMapper();
++        InputStream inputStream = DemoBlazeDataStore.class.getClassLoader()
++                .getResourceAsStream("test-data/purchase-data-demoblaze.json");
++        JsonNode node = mapper.readTree(inputStream).get(userKey).get("checkoutData");
++        return mapper.convertValue(node, new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, String>>>() {});
++    }
++}
++
+diff --git a/src/test/java/starter/demoblaze/stepdefinitions/DemoblazeStepDefinitions.java b/src/test/java/starter/demoblaze/stepdefinitions/DemoblazeStepDefinitions.java
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/java/starter/demoblaze/stepdefinitions/DemoblazeStepDefinitions.java
+@@ -0,0 +1,153 @@
++package starter.demoblaze.stepdefinitions;
++
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import io.cucumber.java.Before;
++import io.cucumber.java.en.Given;
++import io.cucumber.java.en.Then;
++import io.cucumber.java.en.When;
++import net.serenitybdd.screenplay.actions.Open;
++import net.serenitybdd.screenplay.actors.OnStage;
++import net.serenitybdd.screenplay.actors.OnlineCast;
++import net.serenitybdd.screenplay.ensure.Ensure;
++import starter.demoblaze.questions.OrderSuccess;
++import starter.demoblaze.tasks.AddProductToCart;
++import starter.demoblaze.tasks.PlaceOrder;
++import starter.demoblaze.tasks.VerifyCartContains;
++import starter.demoblaze.utils.DemoBlazeDataStore;
++
++import java.util.List;
++import java.util.Map;
++
++import static net.serenitybdd.screenplay.actors.OnStage.theActorCalled;
++import static net.serenitybdd.screenplay.actors.OnStage.theActorInTheSpotlight;
++
++public class DemoblazeStepDefinitions {
++
++    @Before
++    public void setTheStage() {
++        OnStage.setTheStage(new OnlineCast());
++    }
++
++    @Given("I open demoblaze home")
++    public void i_open_demoblaze() {
++        theActorCalled("demo user").attemptsTo(
++                // Clear cookies/localStorage before running to avoid stale state
++                starter.demoblaze.tasks.ClearBrowserData.clear(),
++                Open.url("https://www.demoblaze.com/")
++        );
++        // initialize selected products memory to prevent accidental duplicates
++        theActorCalled("demo user").remember("selectedProducts", new java.util.ArrayList<String>());
++    }
++
++    @When("I add the listed products for demoblaze user {string}")
++    public void i_add_products_for_user(String userKey) throws Exception {
++        JsonNode userData = DemoBlazeDataStore.getUserData(userKey);
++        ObjectMapper mapper = new ObjectMapper();
++        List<String> products = mapper.convertValue(
++                userData.get("products"),
++                new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}
++        );
++
++        for (String product : products) {
++            theActorInTheSpotlight().attemptsTo(
++                    AddProductToCart.product(product)
++            );
++        }
++    }
++
++    @When("I view my demoblaze cart")
++    public void i_view_my_cart() {
++        // left intentionally blank: flow opens cart when placing order
++    }
++
++    @When("I place order for demoblaze user {string} and index {int}")
++    public void i_place_order_for_user(String userKey, int index) throws Exception {
++        List<Map<String, String>> checkoutList = DemoBlazeDataStore.getCheckoutList(userKey);
++
++        if (index < checkoutList.size()) {
++            // Ensure cart contains the expected products before placing order
++            JsonNode userData = DemoBlazeDataStore.getUserData(userKey);
++            ObjectMapper mapper = new ObjectMapper();
++            List<String> products = mapper.convertValue(
++                    userData.get("products"),
++                    new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {}
++            );
++
++            theActorInTheSpotlight().attemptsTo(
++                    VerifyCartContains.products(products),
++                    PlaceOrder.withInfo(checkoutList.get(index))
++            );
++        } else {
++            throw new IllegalArgumentException("Invalid index for checkoutData");
++        }
++    }
++
++    @Then("I should see the demoblaze confirmation for user {string}")
++    public void i_should_see_confirmation(String userKey) throws Exception {
++        JsonNode userData = DemoBlazeDataStore.getUserData(userKey);
++        String expectedMessage = userData.get("confirmationMessage").asText();
++
++        theActorInTheSpotlight().attemptsTo(
++                Ensure.that(OrderSuccess.message()).contains(expectedMessage)
++        );
++    }
++}
++
+diff --git a/src/test/resources/test-data/purchase-data-demoblaze.json b/src/test/resources/test-data/purchase-data-demoblaze.json
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/resources/test-data/purchase-data-demoblaze.json
+@@ -0,0 +1,26 @@
++{
++  "demo_user": {
++    "products": [
++      "Sony vaio i5",
++      "Samsung galaxy s7"
++    ],
++    "checkoutData": [
++      {
++        "name": "Yess Vargas",
++        "country": "Ecuador",
++        "city": "Quito",
++        "card": "4111111111111111",
++        "month": "02",
++        "year": "2026"
++      }
++    ],
++    "confirmationMessage": "Thank you for your purchase!"
++  }
++}
++
+diff --git a/src/test/resources/features/purchase/demoblaze_purchase.feature b/src/test/resources/features/purchase/demoblaze_purchase.feature
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/test/resources/features/purchase/demoblaze_purchase.feature
+@@ -0,0 +1,20 @@
++@demoblaze
++Feature: Demoblaze Purchase Flow
++
++  Scenario Outline: Complete purchase for <userKey> with checkout index <index>
++    Given I open demoblaze home
++    When I add the listed products for demoblaze user "<userKey>"
++    And I view my demoblaze cart
++    And I place order for demoblaze user "<userKey>" and index <index>
++    Then I should see the demoblaze confirmation for user "<userKey>"
++
++    Examples:
++      | userKey    | index |
++      | demo_user  | 0     |
++
+diff --git a/README.md b/README.md
+index 1234567..7654321 100644
+--- a/README.md
++++ b/README.md
+@@ -1,200 +1,200 @@
+ 🧪 Automatización E2E con Serenity BDD, Cucumber y Demoblaze
+ 
+ Este proyecto implementa un flujo de pruebas automatizadas end-to-end sobre el sitio Demoblaze
+ , utilizando Serenity BDD, Cucumber y el patrón Screenplay.
+ Incluye la gestión de datos externos, evidencias automáticas en cada paso y configuraciones para ejecución en Chrome o Firefox.
+@@
+ Para ejecutar sólo las pruebas de Demoblaze use: `./gradlew clean test -Dtags=@demoblaze`.
+@@
+ Ejemplo:
+@@
+ {
+   "demo_user": {
+     "products": ["Sony vaio i5", "Samsung galaxy s7"],
+     "checkoutData": [
+       {
+         "name": "Yess Vargas",
+         "country": "Ecuador",
+         "city": "Quito",
+         "card": "4111111111111111",
+         "month": "02",
+         "year": "2026"
+       }
+     ],
+     "confirmationMessage": "Thank you for your purchase!"
+   }
+ }
+@@
+ "Thank you for your order!"
++
+diff --git a/Conclusiones.md b/Conclusiones.md
+index 2222222..3333333 100644
+--- a/Conclusiones.md
++++ b/Conclusiones.md
+@@ -1,200 +1,200 @@
+ Aspectos clave
+@@
+ Reemplazar el navegador Chrome por Firefox para evitar incompatibilidades con Selenium y CDP.
++
++Flake notes:
++- Some intermittent failures were observed around navigation back to Home and verification of items in the cart. I added defensive waits and fallback navigation in `GoHomeInteraction` and added `VerifyCartContains` task to assert items before checkout. Please re-run the `@demoblaze` suite locally/CI and report any remaining flakiness for further tuning.

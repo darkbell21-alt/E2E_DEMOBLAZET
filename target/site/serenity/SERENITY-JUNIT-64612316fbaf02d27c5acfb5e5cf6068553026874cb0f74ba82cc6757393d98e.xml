@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><testsuite errors="0" failures="1" name="Demoblaze Purchase Flow" skipped="1" tests="2" time="32.91" timestamp="2026-02-02 08:29:20"><testcase name="Complete purchase for &lt;userKey&gt; with checkout index &lt;index&gt;"><failure message="&#13;&#10;Expected: an element that is visible&#13;&#10;     but: no matching element found by [cart item for Sony vaio i5 located with: //td[text()='Sony vaio i5']]" type="java.lang.AssertionError">&#13;
+Expected: an element that is visible&#13;
+     but: no matching element found by [cart item for Sony vaio i5 located with: //td[text()='Sony vaio i5']]</failure><system-err>&#13;
+Expected: an element that is visible&#13;
+     but: no matching element found by [cart item for Sony vaio i5 located with: //td[text()='Sony vaio i5']]&#13;
+starter.demoblaze.tasks.VerifyCartContains.lambda$products$0(VerifyCartContains.java:19)&#13;
+starter.demoblaze.stepdefinitions.DemoblazeStepDefinitions.i_place_order_for_user(DemoblazeStepDefinitions.java:77)&#13;
+</system-err></testcase></testsuite>

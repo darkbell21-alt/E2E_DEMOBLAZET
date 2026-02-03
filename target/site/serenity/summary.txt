@@ -1,0 +1,10 @@
+Serenity report generated 02-02-2026 20:30:09
+
+Test Cases:         1  (including 1 rows of test data)
+Passed:             0
+Failed:             1
+Failed with errors: 0
+Compromised:        0
+Pending:            0
+Ignored:            0
+Skipped:            0
